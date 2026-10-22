@@ -273,12 +273,12 @@ footer p{margin-top:18px;color:var(--ink-3);font-size:14px;line-height:1.5;max-w
   <div class="step">
     <div class="field">
       <label for="f-name">Имя</label>
-      <input id="f-name" autocomplete="given-name" maxlength="60" placeholder="Как к вам обращаться">
+      <input id="f-name" name="kedr-guest" autocomplete="off" autocapitalize="words" enterkeyhint="next" maxlength="60" placeholder="Как к вам обращаться">
       <div class="err" id="e-name"></div>
     </div>
     <div class="field" style="margin-top:4px">
       <label for="f-phone">Телефон</label>
-      <input id="f-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="+7 900 123-45-67">
+      <input id="f-phone" name="kedr-contact" type="text" inputmode="tel" autocomplete="off" enterkeyhint="done" maxlength="20" placeholder="+7 900 123-45-67">
       <div class="err" id="e-phone"></div>
     </div>
     <label class="consent"><input type="checkbox" id="f-ok">Согласен на обработку персональных данных для бронирования</label>
@@ -509,6 +509,8 @@ function submit(){
   show("done");
 }
 ["#f-name","#f-phone","#f-ok"].forEach(sel => $(sel).addEventListener("input", () => { $("#e-name").textContent = ""; $("#e-phone").textContent = ""; }));
+$("#f-name").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("#f-phone").focus(); } });
+$("#f-phone").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.target.blur(); } });
 $("#bar-btn").onclick = () => { if (S.view === "book") openForm(); else if (S.view === "form") submit(); };
 
 /* ---------- Telegram ---------- */
