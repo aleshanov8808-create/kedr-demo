@@ -321,7 +321,8 @@ const MONTHS = ["Январь","Февраль","Март","Апрель","Ма�
 const MONTHS_G = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 
 const tg = window.Telegram && window.Telegram.WebApp;
-const inTelegram = !!(tg && tg.initData);
+// Открыто внутри Telegram? При запуске с кнопки клавиатуры initData пустой, поэтому смотрим на platform.
+const inTelegram = !!(tg && tg.platform && tg.platform !== "unknown");
 const $ = s => document.querySelector(s);
 
 /* ---------- даты без часовых поясов: строки YYYY-MM-DD ---------- */
