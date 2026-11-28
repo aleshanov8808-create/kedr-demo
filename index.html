@@ -160,6 +160,13 @@ footer p{margin-top:18px;color:var(--ink-3);font-size:14px;line-height:1.5;max-w
 .recap li span:last-child{text-align:right;font-weight:500}
 .recap li.total span:last-child{font:600 20px/1.2 var(--sans)}
 
+#v-book.on{padding-bottom:170px}
+.cal-block{margin-top:18px}
+.cal-block:first-child{margin-top:0}
+.cal-hint-90{margin:8px 2px 0;color:var(--ink-2);font-size:13px;line-height:1.35}
+.addon{margin-top:8px;background:var(--surface);padding:16px 14px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.addon p{margin:4px 0 0;color:var(--ink-2);font-size:14px;line-height:1.4}
+.addon label{display:flex;align-items:center;gap:8px;white-space:nowrap;font:500 15px/1.2 var(--sans)}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:12px var(--gut) calc(12px + env(safe-area-inset-bottom));background:rgba(14,19,17,.94);border-top:1px solid var(--line);
   transform:translateY(110%);visibility:hidden;transition:transform .45s var(--ease),visibility 0s .45s}
 .bar.on{transform:none;visibility:visible;transition:transform .45s var(--ease)}
@@ -259,6 +266,18 @@ footer p{margin-top:18px;color:var(--ink-3);font-size:14px;line-height:1.5;max-w
     </div>
   </div>
   <div class="pad"></div>
+
+  <div class="step" id="addon-step" hidden>
+    <div class="step-t"><h3>Доп. услуга</h3><span class="hint" id="addon-hint"></span></div>
+    <div class="addon">
+      <div>
+        <strong id="addon-title">Баня + чан</strong>
+        <p id="addon-about"></p>
+      </div>
+      <label><input type="checkbox" id="addon-banya"> Добавить</label>
+    </div>
+  </div>
+
 </main>
 
 <!-- ============ CONTACTS ============ -->
@@ -316,7 +335,7 @@ const FAQ = [
   ["Можно с детьми?","Конечно. Детская кроватка и стульчик бесплатно, по запросу."],
   ["Как оплатить?","Предоплата 30% после подтверждения брони, остаток при заезде. Принимаем перевод и наличные."],
 ];
-const MAX_NIGHTS = 14, AHEAD = 365;
+const MAX_NIGHTS = 14, AHEAD = 90;
 const MONTHS = ["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
 const MONTHS_G = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 
@@ -394,7 +413,7 @@ $("#again").onclick = () => show("home");
 /* ---------- выбор домика ---------- */
 function openHouse(id){
   const h = HOUSES[id];
-  Object.assign(S, { house:id, ci:null, co:null, guests:Math.min(2, h.max) });
+  Object.assign(S, { house:id, ci:null, co:null, guests:Math.min(2, h.max), addonBanya:false });
   const t = fromIso(today); S.ym = [t.getFullYear(), t.getMonth()];
   $("#b-img").src = h.img; $("#b-img").alt = h.alt;
   $("#b-title").textContent = h.title;
@@ -416,11 +435,11 @@ function dayState(d){
   }
   return nightFree(id, d) ? "ok" : "busy";
 }
-function renderCal(){
-  const [y, m] = S.ym;
-  $("#month").textContent = `${MONTHS[m]} ${y}`;
+function monthGrid(y, m){
   const first = new Date(y, m, 1), shift = (first.getDay() + 6) % 7, n = new Date(y, m+1, 0).getDate();
-  let html = "<span></span>".repeat(shift);
+  let html = `<div class="cal-block"><div class="cal-nav"><b>${MONTHS[m]} ${y}</b></div>`;
+  html += `<div class="wk"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>`;
+  html += `<div class="days">${"<span></span>".repeat(shift)}`;
   for (let day = 1; day <= n; day++) {
     const d = iso(new Date(y, m, day)), st = dayState(d);
     let cls = "d";
@@ -430,14 +449,38 @@ function renderCal(){
     const dis = st === "past" || st === "busy";
     html += `<button class="${cls}" data-d="${d}" ${dis ? "disabled" : ""} aria-label="${human(d)}${st==="busy"?", занято":""}">${day}</button>`;
   }
+  html += `</div></div>`;
+  return html;
+}
+function renderCal(){
+  // Все месяцы, которые пересекаются с окном [сегодня; сегодня+90], сразу на одном экране.
+  const start = fromIso(today), end = fromIso(lastDay);
+  let y = start.getFullYear(), m = start.getMonth();
+  let html = "";
+  while (y < end.getFullYear() || (y === end.getFullYear() && m <= end.getMonth())) {
+    html += monthGrid(y, m);
+    m++; if (m > 11) { m = 0; y++; }
+    if (html.length > 200000) break;
+  }
   $("#days").innerHTML = html;
-  const t = fromIso(today);
-  $("#prev").disabled = y === t.getFullYear() && m === t.getMonth();
-  const lim = fromIso(lastDay);
-  $("#next").disabled = y > lim.getFullYear() || (y === lim.getFullYear() && m >= lim.getMonth());
+  $("#month").textContent = "90 дней вперёд";
+  $("#prev").disabled = true;
+  $("#next").disabled = true;
+  $("#prev").style.display = "none";
+  $("#next").style.display = "none";
   const h = HOUSES[S.house];
   $("#cal-hint").textContent = h.single ? (S.ci ? human(S.ci) : "выберите день")
-    : !S.ci ? "выберите заезд" : !S.co ? "теперь выезд" : `${human(S.ci)} — ${human(S.co)}`;
+    : !S.ci ? "выберите заезд — календарь на 90 дней ниже" : !S.co ? "теперь выезд" : `${human(S.ci)} — ${human(S.co)}`;
+  let hint = document.getElementById("cal-range-hint");
+  if (!hint) {
+    hint = document.createElement("p");
+    hint.id = "cal-range-hint";
+    hint.className = "cal-hint-90";
+    const cal = document.querySelector(".cal");
+    if (cal) cal.appendChild(hint);
+  }
+  hint.textContent = `Можно выбрать заезд с ${human(today)} по ${human(lastDay)}. Пролистайте календарь, чтобы увидеть следующие месяцы.`;
+  renderAddon();
   updateBar();
 }
 $("#days").addEventListener("click", e => {
@@ -465,7 +508,31 @@ $("#g-plus").onclick = () => { if (S.guests < HOUSES[S.house].max) { S.guests++;
 
 /* ---------- нижняя панель ---------- */
 const nights = () => (S.ci && S.co) ? diffDays(S.ci, S.co) : 0;
-const total = () => HOUSES[S.house].price * nights();
+const addonOn = () => !!(S.house && !HOUSES[S.house].single && S.addonBanya);
+const total = () => HOUSES[S.house].price * nights() + (addonOn() ? HOUSES.banya.price : 0);
+function renderAddon(){
+  const box = document.getElementById("addon-step");
+  if (!box) return;
+  const h = HOUSES[S.house];
+  const show = h && !h.single;
+  box.hidden = !show;
+  if (!show) { S.addonBanya = false; return; }
+  const b = HOUSES.banya;
+  const title = document.getElementById("addon-title");
+  const about = document.getElementById("addon-about");
+  const hint = document.getElementById("addon-hint");
+  const cb = document.getElementById("addon-banya");
+  if (title) title.textContent = b.title;
+  if (about) about.textContent = `${b.about} ${rub(b.price)} за ${b.per}, до ${b.max} гостей.`;
+  if (hint) hint.textContent = rub(b.price);
+  if (cb) cb.checked = !!S.addonBanya;
+}
+if (document.getElementById("addon-banya")) {
+  document.getElementById("addon-banya").addEventListener("change", e => {
+    S.addonBanya = !!e.target.checked;
+    updateBar();
+  });
+}
 function updateBar(){
   const bar = $("#bar"), btn = $("#bar-btn");
   if (S.view === "book") {
@@ -489,6 +556,7 @@ function openForm(){
   const rows = h.single
     ? [["Что", h.title], ["Когда", `${human(S.ci)}, 3 часа`], ["Гостей", S.guests]]
     : [["Домик", h.title], ["Заезд", `${human(S.ci)}, с 14:00`], ["Выезд", `${human(S.co)}, до 12:00`], ["Ночей", n], ["Гостей", S.guests]];
+  if (addonOn()) rows.push(["Доп. услуга", `${HOUSES.banya.title} — ${rub(HOUSES.banya.price)}`]);
   rows.push(["Итого", rub(total())]);
   $("#recap").innerHTML = rows.map(([a,b], i) => `<li class="${i === rows.length-1 ? "total" : ""}"><span>${a}</span><span>${b}</span></li>`).join("");
   const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
@@ -501,7 +569,7 @@ function submit(){
   $("#e-phone").textContent = PHONE_RE.test(phone) ? "" : "Проверьте номер, например +7 900 123-45-67";
   if (name.length < 2 || !PHONE_RE.test(phone)) return;
   if (!$("#f-ok").checked) { $("#e-phone").textContent = "Отметьте согласие на обработку данных"; return; }
-  const payload = { v:1, h:S.house, ci:S.ci, n:nights(), g:S.guests, name, phone };
+  const payload = { v:1, h:S.house, ci:S.ci, n:nights(), g:S.guests, name, phone, extras: addonOn() ? {banya:1} : {} };
   if (inTelegram) {
     try { tg.sendData(JSON.stringify(payload)); return; }       // окно закроется, бот ответит в чате
     catch (e) { $("#done-text").textContent = "Откройте приложение кнопкой «Открыть приложение» внизу чата бота, тогда заявка уйдёт хозяину."; }
